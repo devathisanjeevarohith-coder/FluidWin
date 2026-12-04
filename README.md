@@ -2,10 +2,10 @@
 
 # FluidWin
 
-**Windows, redesigned from scratch. By one person, for the love of it.**
+**An independent fork of FluidWin by [@clooudfn](https://github.com/clooudfn), maintained by [@devathisanjeevarohith-coder](https://github.com/devathisanjeevarohith-coder).**
 
-FluidWin is my small personal project. One day I wondered what Windows would feel like if it were softer, more
-alive and more pleasant to use. So I started redesigning it, one piece at a time.
+FluidWin is a Windows customization app. This repository is a fork maintained by @devathisanjeevarohith-coder; the
+original project was created by Clooudy (@clooudfn). It builds on the original project and community contributions.
 
 It is an app that sits on top of Windows 11 and changes how it looks and feels. When you close it, Windows goes back
 exactly to how it was.
@@ -300,31 +300,20 @@ corner. Click **Download**: it downloads the new version from this page, checks 
 one, replaces itself and restarts. Nothing happens unless you click. You can turn the check off in the settings,
 **General**, **Check for updates**.
 
-## How FluidWin is made
+## About this fork
 
-FluidWin is an AI-assisted project, built with Claude Code.
-
-I don't write every line of code myself. My role is to define the vision, design the experience, make architectural
-decisions, set development constraints, review the implementation, test the results and guide every iteration until
-the software behaves as intended.
-
-AI is the implementation tool, not the project owner.
-
-One of my main design principles is to keep FluidWin as non-invasive as possible: it works on top of Windows rather
-than attempting to replace or deeply modify the operating system.
-
-I believe AI-assisted development can produce meaningful software when paired with clear direction, careful
-supervision, testing and personal responsibility.
-
-The source code is public, so anyone can inspect how FluidWin works and judge the result for themselves.
+The original FluidWin project was created by Clooudy (@clooudfn). This repository is an independent fork maintained
+by @devathisanjeevarohith-coder. The fork keeps the original author and contributor credits; its changes are developed
+separately from the original repository.
 
 ## Good to know
 
-- This is still an **early version**. I tested it carefully on my PC, but not on every PC in the world. If something
-  doesn't work, tell me in the [Issues](../../issues). In the settings, **General**, **Diagnostics**, **Copy** gives
+- This is still an **early version**. The original creator says it was tested on their PC, not every PC in the world.
+  This fork also needs broad testing. Report problems in this repository's [Issues](../../issues). In Settings,
+  **General**, **Diagnostics**, **Copy** gives
   you a short report (with no personal data) to paste there.
 - The interface is in **Italian, English, Spanish, French, German, Portuguese, Arabic and Turkish** (you can switch in the
-  settings). Translations other than Italian and English are new: if something reads oddly, tell me.
+  settings). Translations other than Italian and English are new; please report translation problems in Issues.
 - It doesn't ask for administrator rights, doesn't touch Windows files and doesn't inject code into other apps.
 - It only goes online for the weather and the city search ([Open-Meteo](https://open-meteo.com)), the news (the public
   feeds of ANSA, BBC News, The Guardian or Al Jazeera) and, at startup, to ask GitHub if there is a new version (no

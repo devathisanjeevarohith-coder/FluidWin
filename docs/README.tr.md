@@ -4,10 +4,10 @@
 
 > Bu sayfa, [İngilizce README](../README.md) dosyasının Türkçe çevirisidir. Sürüm notları yalnızca İngilizce sürümde yer alır.
 
-**Windows, sıfırdan yeniden tasarlandı. Tek bir kişiden, sevgiyle.**
+**Clooudy (@clooudfn) tarafından oluşturulan FluidWin'in bağımsız bir fork'u; @devathisanjeevarohith-coder tarafından sürdürülüyor.**
 
-FluidWin benim küçük kişisel projem. Bir gün Windows daha yumuşak, daha canlı ve kullanması daha keyifli olsaydı
-nasıl hissettirirdi diye merak ettim. Ben de onu parça parça yeniden tasarlamaya başladım.
+Bu depo, FluidWin'in özgün projesinin fork'udur. Özgün proje Clooudy (@clooudfn) tarafından oluşturuldu; bu fork
+@devathisanjeevarohith-coder tarafından sürdürülüyor ve özgün proje ile topluluk katkılarını temel alıyor.
 
 Windows 11'in üstünde çalışan ve görünümünü ile hissini değiştiren bir uygulama. Kapattığınızda Windows tam eski
 hâline döner.
@@ -181,32 +181,20 @@ haber verir. **İndir**'e tıklayın: yeni sürümü bu sayfadan indirir, dosyan
 denetler, kendini değiştirir ve yeniden başlar. Siz tıklamadıkça hiçbir şey olmaz. Denetimi ayarlarda **Genel**,
 **Güncelleştirmeleri denetle** bölümünden kapatabilirsiniz.
 
-## FluidWin nasıl yapıldı
+## Özgün proje ve bu fork hakkında
 
-FluidWin yapay zekâ destekli bir proje; Claude Code ile geliştirildi.
-
-Her kod satırını kendim yazmıyorum. Benim rolüm vizyonu belirlemek, deneyimi tasarlamak, mimari kararlar vermek,
-geliştirme sınırlarını koymak, uygulamayı gözden geçirmek, sonuçları test etmek ve yazılım istediğim gibi
-davranana kadar her yinelemeye yön vermek.
-
-Yapay zekâ uygulama aracıdır, projenin sahibi değil.
-
-Temel tasarım ilkelerimden biri FluidWin'i olabildiğince müdahalesiz tutmak: işletim sistemini değiştirmeye ya da
-derinlemesine kurcalamaya çalışmak yerine Windows'un üstünde çalışır.
-
-Yapay zekâ destekli geliştirmenin; net bir yönlendirme, dikkatli denetim, test ve kişisel sorumlulukla birleştiğinde
-anlamlı yazılımlar ortaya çıkarabileceğine inanıyorum.
-
-Kaynak kodu herkese açık; herkes FluidWin'in nasıl çalıştığına bakıp sonucu kendi başına değerlendirebilir.
+Özgün FluidWin projesi Clooudy (@clooudfn) tarafından oluşturuldu. Bu depo, @devathisanjeevarohith-coder tarafından
+sürdürülen bağımsız bir fork'tur ve özgün yazar ile katkı sağlayanların atıflarını korur.
 
 ## Bilmeniz gerekenler
 
-- Bu hâlâ **erken bir sürüm**. Kendi bilgisayarımda dikkatle denedim ama dünyadaki her bilgisayarda değil. Bir şey
-  çalışmazsa [Issues](../../../issues) bölümünden bana söyleyin. Ayarlarda **Genel**, **Tanılama**, **Kopyala**
+- Bu hâlâ **erken bir sürüm**. Özgün yaratıcı kendi bilgisayarında denediğini, ancak her bilgisayarda denemediğini
+  belirtiyor. Bu fork'un da kapsamlı testlere ihtiyacı var. Sorunları bu deponun [Issues](../../../issues) bölümünde
+  bildirin. Ayarlarda **Genel**, **Tanılama**, **Kopyala**
   size oraya yapıştırmanız için (kişisel veri içermeyen) kısa bir rapor verir.
 - Arayüz şu dillerde sunuluyor: **İtalyanca, İngilizce, İspanyolca, Fransızca, Almanca, Portekizce, Arapça ve
   Türkçe** (ayarlardan değiştirebilirsiniz). İtalyanca ve İngilizce dışındaki çeviriler yenidir: bir şey tuhaf
-  okunuyorsa bana söyleyin.
+  okunuyorsa lütfen Issues bölümünde bildirin.
 - Yönetici hakları istemez, Windows dosyalarına dokunmaz ve başka uygulamalara kod enjekte etmez.
 - Yalnızca hava durumu ve şehir araması ([Open-Meteo](https://open-meteo.com)), haberler (ANSA, BBC News, The
   Guardian veya Al Jazeera'nın herkese açık beslemeleri) ve açılışta GitHub'a yeni sürüm olup olmadığını sormak için
