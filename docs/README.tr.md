@@ -4,10 +4,10 @@
 
 > Bu sayfa, [İngilizce README](../README.md) dosyasının Türkçe çevirisidir. Sürüm notları yalnızca İngilizce sürümde yer alır.
 
-**Windows, sıfırdan yeniden tasarlandı. Tek bir kişiden, sevgiyle.**
+**[@devathisanjeevarohith-coder](https://github.com/devathisanjeevarohith-coder) tarafından sürdürülen bağımsız bir fork; [@clooudfn](https://github.com/clooudfn) tarafından oluşturulan özgün projeyi temel alır.**
 
-FluidWin benim küçük kişisel projem. Bir gün Windows daha yumuşak, daha canlı ve kullanması daha keyifli olsaydı
-nasıl hissettirirdi diye merak ettim. Ben de onu parça parça yeniden tasarlamaya başladım.
+FluidWin, Windows masaüstünü daha yumuşak ve kullanımı daha keyifli hâle getiren bir özelleştirme uygulamasıdır. Bu
+fork, Clooudy'nin çalışmasını ve topluluk katkılarını temel alır; özgün proje değildir.
 
 Windows 11'in üstünde çalışan ve görünümünü ile hissini değiştiren bir uygulama. Kapattığınızda Windows tam eski
 hâline döner.
@@ -176,37 +176,27 @@ klasörünü silin.
 
 ## Güncellemeler
 
-Burada yeni bir sürüm yayımlandığında FluidWin, bir sonraki açılışında sağ üst köşede küçük bir kartla size
-haber verir. **İndir**'e tıklayın: yeni sürümü bu sayfadan indirir, dosyanın yayımlananın birebir aynısı olduğunu
-denetler, kendini değiştirir ve yeniden başlar. Siz tıklamadıkça hiçbir şey olmaz. Denetimi ayarlarda **Genel**,
-**Güncelleştirmeleri denetle** bölümünden kapatabilirsiniz.
+Uygulama içi güncelleyici bu fork'un GitHub sürümlerini denetler. Cihazınızla eşleşen x64 veya ARM64 paketini seçer,
+ardından GitHub'ın yayımladığı dosya boyutunu ve SHA-256 özetini doğrular. Uygulama yalnızca **İndir**'e
+tıkladığınızda değiştirilir. GitHub Actions derleme dosyaları geliştirme kontrolleri içindir ve güncelleyici bunları
+kurmaz. Henüz bu fork için bir sürüm yayımlanmadı; eşleşen bir sürüm oluşturulana kadar uygulama içi güncelleyici
+yeni bir fork güncellemesi sunmaz. Denetimi **Ayarlar**, **Genel**, **Güncellemeleri denetle** bölümünden
+kapatabilirsiniz.
 
-## FluidWin nasıl yapıldı
+## Bu fork hakkında
 
-FluidWin yapay zekâ destekli bir proje; Claude Code ile geliştirildi.
-
-Her kod satırını kendim yazmıyorum. Benim rolüm vizyonu belirlemek, deneyimi tasarlamak, mimari kararlar vermek,
-geliştirme sınırlarını koymak, uygulamayı gözden geçirmek, sonuçları test etmek ve yazılım istediğim gibi
-davranana kadar her yinelemeye yön vermek.
-
-Yapay zekâ uygulama aracıdır, projenin sahibi değil.
-
-Temel tasarım ilkelerimden biri FluidWin'i olabildiğince müdahalesiz tutmak: işletim sistemini değiştirmeye ya da
-derinlemesine kurcalamaya çalışmak yerine Windows'un üstünde çalışır.
-
-Yapay zekâ destekli geliştirmenin; net bir yönlendirme, dikkatli denetim, test ve kişisel sorumlulukla birleştiğinde
-anlamlı yazılımlar ortaya çıkarabileceğine inanıyorum.
-
-Kaynak kodu herkese açık; herkes FluidWin'in nasıl çalıştığına bakıp sonucu kendi başına değerlendirebilir.
+Özgün proje Clooudy (@clooudfn) tarafından oluşturuldu. Bu fork, @devathisanjeevarohith-coder tarafından sürdürülüyor
+ve özgün yazar ile katkı sağlayanların atıflarını koruyor. Geliştirme çalışmaları; topluluk özelliklerini bir araya
+getirmeyi, Windows x64 ve ARM64 derlemeleri eklemeyi, değişiklikleri ve güvenlik önlemlerini belgelemeyi kapsıyor.
+Fork'un kaynak kodu herkese açık; herkes inceleyip değerlendirebilir.
 
 ## Bilmeniz gerekenler
 
-- Bu hâlâ **erken bir sürüm**. Kendi bilgisayarımda dikkatle denedim ama dünyadaki her bilgisayarda değil. Bir şey
-  çalışmazsa [Issues](../../../issues) bölümünden bana söyleyin. Ayarlarda **Genel**, **Tanılama**, **Kopyala**
+- Bu fork geliştirme aşamasında ve her Windows bilgisayarında denenmedi. Bir şey çalışmazsa bu deponun
+  [Issues](../../../issues) bölümünde bildirin. Ayarlarda **Genel**, **Tanılama**, **Kopyala**
   size oraya yapıştırmanız için (kişisel veri içermeyen) kısa bir rapor verir.
 - Arayüz şu dillerde sunuluyor: **İtalyanca, İngilizce, İspanyolca, Fransızca, Almanca, Portekizce, Arapça ve
-  Türkçe** (ayarlardan değiştirebilirsiniz). İtalyanca ve İngilizce dışındaki çeviriler yenidir: bir şey tuhaf
-  okunuyorsa bana söyleyin.
+  Türkçe** (ayarlardan değiştirebilirsiniz). Çeviri sorunlarını bu deponun Issues bölümünde bildirin.
 - Yönetici hakları istemez, Windows dosyalarına dokunmaz ve başka uygulamalara kod enjekte etmez.
 - Yalnızca hava durumu ve şehir araması ([Open-Meteo](https://open-meteo.com)), haberler (ANSA, BBC News, The
   Guardian veya Al Jazeera'nın herkese açık beslemeleri) ve açılışta GitHub'a yeni sürüm olup olmadığını sormak için
@@ -214,8 +204,9 @@ Kaynak kodu herkese açık; herkes FluidWin'in nasıl çalıştığına bakıp s
 
 ## Kodu incelemek isteyenler için
 
-Hepsi burada, C++ ile. Derlemek için `mingw-w64-ucrt-x86_64-gcc` paketiyle [MSYS2](https://www.msys2.org)
-gerekir; ardından `compila.ps1` dosyasını çalıştırın.
+Hepsi burada, C++ ile. x64 sürümünü derlemek için `mingw-w64-ucrt-x86_64-gcc` paketiyle
+[MSYS2](https://www.msys2.org) gerekir; ardından `compila.ps1` dosyasını çalıştırın. Yerel Windows ARM64 derlemesi
+için MSYS2 CLANGARM64 araç zincirini kurup `compila-arm64.ps1` dosyasını çalıştırın.
 
 ## Lisans
 

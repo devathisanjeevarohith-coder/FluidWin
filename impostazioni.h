@@ -1550,7 +1550,7 @@ private:
                 }
                 y += rs.bottom - rs.top + 6 * d;
             }
-            riga(L"FluidWin" + (ver.empty() ? std::wstring() : L" " + ver), testi::t(L"Windows reimmaginato · github.com/clooudfn/FluidWin", L"Windows reimagined · github.com/clooudfn/FluidWin"));
+            riga(L"FluidWin" + (ver.empty() ? std::wstring() : L" " + ver), testi::t(L"Windows reimmaginato · github.com/devathisanjeevarohith-coder/FluidWin", L"Windows reimagined · github.com/devathisanjeevarohith-coder/FluidWin"));
             // diagnostica: versione, Windows, schermi, scheda video, impostazioni (niente dati personali), per chi
             // segnala un problema; il pulsante "Copia" a destra
             {

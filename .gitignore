@@ -11,6 +11,7 @@
 !sfondi/
 !sfondi/*.jpg
 !compila.ps1
+!compila-arm64.ps1
 !README.md
 !LICENSE
 !docs/

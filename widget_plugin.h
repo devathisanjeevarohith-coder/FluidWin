@@ -1015,7 +1015,7 @@ inline bool creaEsempio() {
         "      \"badge\": \"52%\",\n"
         "      \"color\": \"#0A84FF\",\n"
         "      \"progress\": 52,\n"
-        "      \"url\": \"https://github.com/clooudfn/FluidWin\"\n"
+        "      \"url\": \"https://github.com/devathisanjeevarohith-coder/FluidWin\"\n"
         "    }\n"
         "  ],\n"
         "  \"config\": [\n"
