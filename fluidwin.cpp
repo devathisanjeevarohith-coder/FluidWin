@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdarg>
 #include <cwchar>
+#include <string_view>
 #include <vector>
 #include <list>
 #include <unordered_map>
@@ -41,6 +42,7 @@
 #include "destro.h"
 #include "aggiorna.h"
 #include "affianca.h"
+#include "appunti.h"
 
 // ---------------------------------------------------------------------------------------------
 // Parametri
@@ -872,9 +874,148 @@ static RECT puntoBarra(HWND h) {
 // ---------------------------------------------------------------------------------------------
 // Pausa automatica con giochi e app a schermo intero
 
+enum class StatoSchermo { Normale = 0, AppSchermoIntero = 1, Gioco = 2 };
+
 static const char* gPercheSchermoIntero = "";   // perche' l'ultimo controllo ha detto "schermo intero" (registro)
 
+static std::wstring minuscolo(std::wstring s) { for (auto& c : s) c = towlower(c); return s; }
+
+static bool fineSenzaCaso(std::wstring_view s, std::wstring_view suffisso) {
+    if (s.size() < suffisso.size()) return false;
+    return std::equal(suffisso.begin(), suffisso.end(), s.end() - suffisso.size(),
+                      [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); });
+}
+
+static bool classeFinestraGioco(const wchar_t* c) {
+    if (!c || !*c) return false;
+    static constexpr const wchar_t* classi[] = {
+        L"UnrealWindow", L"LaunchUnrealUWindowsClient", L"UnityWndClass", L"Valve001",
+        L"RiotWindowClass", L"grcWindow", L"CryENGINE", L"Frostbite",
+        L"W2ViewportClass", L"LWJGL", L"Direct3DWindowClass", L"SDL_app", L"GLFW30"
+    };
+    for (const wchar_t* g : classi) if (!_wcsicmp(c, g)) return true;
+    return false;
+}
+
+static bool suffissoEseguibileGioco(std::wstring_view nome) {
+    static constexpr std::wstring_view suffissi[] = {
+        L"-win64-shipping.exe", L"-wingdk-shipping.exe", L"-win32-shipping.exe"
+    };
+    for (auto s : suffissi) if (fineSenzaCaso(nome, s)) return true;
+    return false;
+}
+
+static bool processoEsclusoGioco(std::wstring_view nome) {
+    static constexpr std::wstring_view esclusi[] = {
+        L"chrome.exe", L"msedge.exe", L"firefox.exe", L"brave.exe", L"opera.exe",
+        L"vivaldi.exe", L"dia.exe", L"arc.exe", L"vlc.exe", L"mpv.exe",
+        L"wmplayer.exe", L"potplayermini64.exe", L"mpc-hc64.exe",
+        L"powerpnt.exe", L"mstsc.exe", L"parsec.exe", L"explorer.exe"
+    };
+    for (auto e : esclusi) {
+        if (nome.size() == e.size() && fineSenzaCaso(nome, e)) return true;
+    }
+    return false;
+}
+
+static std::wstring exeDaVoceAggiunta(std::wstring_view s) {
+    if (const size_t tab = s.find(L'\t'); tab != std::wstring_view::npos) s = s.substr(tab + 1);
+    if (const size_t slash = s.rfind(L'\\'); slash != std::wstring_view::npos) s = s.substr(slash + 1);
+    std::wstring nome = minuscolo(std::wstring(s));
+    if (nome.size() > 4 && nome.ends_with(L".exe")) return nome;
+    return {};
+}
+
+static bool rettangoloCursoreConfinato(const RECT& clip, const RECT& virtualScreen) {
+    const LONG vw = virtualScreen.right - virtualScreen.left;
+    const LONG vh = virtualScreen.bottom - virtualScreen.top;
+    const LONG cw = clip.right - clip.left;
+    const LONG ch = clip.bottom - clip.top;
+    if (vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) return false;
+    return cw < vw || ch < vh;
+}
+
+static bool cursoreConfinato() {
+    RECT clip{};
+    if (!GetClipCursor(&clip)) return false;
+    const int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    const int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    const int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    const int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    return rettangoloCursoreConfinato(clip, {vx, vy, vx + vw, vy + vh});
+}
+
+// A schermo intero c'e' un gioco? Senza OpenProcess sui giochi (anti-cheat): usa solo istantanea dei processi,
+// classe finestra, confinamento del cursore, stato di Windows e registro HKCU.
+static const std::unordered_set<std::wstring>& giochiNoti() {
+    static std::unordered_set<std::wstring> el;
+    static ULONGLONG letto = 0;
+    if (letto && GetTickCount64() - letto < 60000) return el;   // si rilegge ogni minuto (giochi installati nel frattempo)
+    letto = GetTickCount64();
+    el.clear();
+    HKEY c = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"System\\GameConfigStore\\Children", 0, KEY_READ, &c) == ERROR_SUCCESS) {
+        for (DWORD i = 0; i < 2000; i++) {
+            wchar_t nome[128]; DWORD ln = 128;
+            if (RegEnumKeyExW(c, i, nome, &ln, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+            wchar_t p[MAX_PATH * 2] = L""; DWORD n = sizeof(p) - sizeof(wchar_t);
+            if (RegGetValueW(c, nome, L"MatchedExeFullPath", RRF_RT_REG_SZ, nullptr, p, &n) == ERROR_SUCCESS) {
+                const wchar_t* b = wcsrchr(p, L'\\');
+                if (const wchar_t* exe = b ? b + 1 : p; *exe) el.insert(minuscolo(exe));
+            }
+        }
+        RegCloseKey(c);
+    }
+    auto leggiMulti = [](const wchar_t* val) -> std::vector<wchar_t> {
+        DWORD bytes = 0;
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\FluidWin", val, RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &bytes) != ERROR_SUCCESS || bytes < sizeof(wchar_t)) return {};
+        std::vector<wchar_t> buf(bytes / sizeof(wchar_t) + 2, L'\0');
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\FluidWin", val, RRF_RT_REG_MULTI_SZ, nullptr, buf.data(), &bytes) != ERROR_SUCCESS) return {};
+        return buf;
+    };
+    if (const auto b = leggiMulti(L"Giochi"); !b.empty())
+        for (const wchar_t* p = b.data(); *p; p += wcslen(p) + 1) el.insert(minuscolo(p));
+    if (const auto b = leggiMulti(L"GiochiAggiunti"); !b.empty()) {
+        for (const wchar_t* p = b.data(); *p; p += wcslen(p) + 1) {
+            const std::wstring exe = exeDaVoceAggiunta(p);
+            if (!exe.empty()) el.insert(exe);
+        }
+    }
+    static size_t prima = (size_t)-1;
+    if (el.size() != prima) { prima = el.size(); logf("giochi riconosciuti (Game Bar e lista dell'utente): %zu", prima); }
+    return el;
+}
+
+static std::wstring nomeProcesso(DWORD pid) {
+    static DWORD ultimo = 0; static std::wstring nome;
+    if (pid == ultimo) return nome;
+    ultimo = pid; nome.clear();
+    HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (s == INVALID_HANDLE_VALUE) return nome;
+    PROCESSENTRY32W pe{}; pe.dwSize = sizeof(pe);
+    for (BOOL ok = Process32FirstW(s, &pe); ok; ok = Process32NextW(s, &pe))
+        if (pe.th32ProcessID == pid) { nome = minuscolo(pe.szExeFile); break; }
+    CloseHandle(s);
+    return nome;
+}
+
+static bool giocoFinestra(HWND fg) {
+    if (!fg) return false;
+    if (!strcmp(gPercheSchermoIntero, "gioco Direct3D a schermo intero")) return true;
+    wchar_t c[64] = L"";
+    if (GetClassNameW(fg, c, 64) > 0 && classeFinestraGioco(c)) return true;
+    DWORD pid = 0; GetWindowThreadProcessId(fg, &pid);
+    const std::wstring n = pid ? nomeProcesso(pid) : std::wstring();
+    if (!n.empty()) {
+        if (suffissoEseguibileGioco(n)) return true;
+        if (giochiNoti().count(n) > 0) return true;
+        if (!processoEsclusoGioco(n) && cursoreConfinato()) return true;
+    }
+    return false;
+}
+
 static bool schermoInteroAttivo() {
+    gPercheSchermoIntero = "";   // evita che una ragione Direct3D precedente resti valida su una nuova finestra
     QUERY_USER_NOTIFICATION_STATE s;
     HWND fg = GetForegroundWindow();
     if (!fg) return false;
@@ -899,65 +1040,23 @@ static bool schermoInteroAttivo() {
         if (s == QUNS_PRESENTATION_MODE) { gPercheSchermoIntero = "modalita' presentazione"; return true; }
         if (s == QUNS_BUSY && tuttoSchermo && !ingrandita) { gPercheSchermoIntero = "app a tutto schermo (occupato)"; return true; }
     }
+    if (tuttoSchermo && !ingrandita && impostazioni::valori().dockGioco && giocoFinestra(fg)) {
+        gPercheSchermoIntero = "gioco a schermo intero";
+        return true;
+    }
     if (finestraApp(fg) || !tuttoSchermo) return false;
     gPercheSchermoIntero = "finestra senza bordi grande quanto lo schermo";
     return true;
 }
 
-// A schermo intero c'e' un gioco? Lo dice Windows per i giochi Direct3D esclusivi; per gli altri (quasi tutti oggi
-// sono finestre senza bordi) si guarda il nome dell'eseguibile nell'elenco dei giochi che Windows ha riconosciuto
-// (Game Bar: HKCU\System\GameConfigStore\Children\*\MatchedExeFullPath) e in quello dell'utente
-// (HKCU\Software\FluidWin\Giochi, piu' righe: nomi come "gioco.exe"). Il nome si legge dall'istantanea dei processi
-// di Windows, senza aprire il processo del gioco (gli anti-cheat controllano chi lo apre).
-static std::wstring minuscolo(std::wstring s) { for (auto& c : s) c = towlower(c); return s; }
-
-static const std::unordered_set<std::wstring>& giochiNoti() {
-    static std::unordered_set<std::wstring> el;
-    static ULONGLONG letto = 0;
-    if (letto && GetTickCount64() - letto < 60000) return el;   // si rilegge ogni minuto (giochi installati nel frattempo)
-    letto = GetTickCount64();
-    el.clear();
-    HKEY c = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"System\\GameConfigStore\\Children", 0, KEY_READ, &c) == ERROR_SUCCESS) {
-        for (DWORD i = 0; i < 2000; i++) {
-            wchar_t nome[128]; DWORD ln = 128;
-            if (RegEnumKeyExW(c, i, nome, &ln, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
-            wchar_t p[MAX_PATH * 2] = L""; DWORD n = sizeof(p) - sizeof(wchar_t);
-            if (RegGetValueW(c, nome, L"MatchedExeFullPath", RRF_RT_REG_SZ, nullptr, p, &n) == ERROR_SUCCESS) {
-                const wchar_t* b = wcsrchr(p, L'\\');
-                el.insert(minuscolo(b ? b + 1 : p));
-            }
-        }
-        RegCloseKey(c);
-    }
-    std::vector<wchar_t> b(8192); DWORD n = (DWORD)(b.size() * sizeof(wchar_t)) - 4;
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\FluidWin", L"Giochi", RRF_RT_REG_MULTI_SZ, nullptr, b.data(), &n) == ERROR_SUCCESS)
-        for (const wchar_t* p = b.data(); *p; p += wcslen(p) + 1) el.insert(minuscolo(p));
-    static size_t prima = (size_t)-1;
-    if (el.size() != prima) { prima = el.size(); logf("giochi riconosciuti (Game Bar e lista dell'utente): %zu", prima); }
-    return el;
-}
-
-static std::wstring nomeProcesso(DWORD pid) {
-    static DWORD ultimo = 0; static std::wstring nome;
-    if (pid == ultimo) return nome;
-    ultimo = pid; nome.clear();
-    HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (s == INVALID_HANDLE_VALUE) return nome;
-    PROCESSENTRY32W pe{}; pe.dwSize = sizeof(pe);
-    for (BOOL ok = Process32FirstW(s, &pe); ok; ok = Process32NextW(s, &pe))
-        if (pe.th32ProcessID == pid) { nome = minuscolo(pe.szExeFile); break; }
-    CloseHandle(s);
-    return nome;
-}
-
 // da chiamare quando schermoInteroAttivo() ha appena detto si'
 static bool giocoASchermoIntero() {
-    if (!strcmp(gPercheSchermoIntero, "gioco Direct3D a schermo intero")) return true;
-    DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-    if (!pid) return false;
-    const std::wstring n = nomeProcesso(pid);
-    return !n.empty() && giochiNoti().count(n) > 0;
+    return impostazioni::valori().dockGioco && giocoFinestra(GetForegroundWindow());
+}
+
+static StatoSchermo statoSchermoAttuale() {
+    if (!schermoInteroAttivo()) return StatoSchermo::Normale;
+    return giocoASchermoIntero() ? StatoSchermo::Gioco : StatoSchermo::AppSchermoIntero;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3724,12 +3823,13 @@ static const UINT WM_APRI_LAUNCHER = WM_APP + 5;
 static std::atomic<bool> gLauncherTasto{false};   // false con un gioco a schermo intero o senza dock: lo Start resta normale
 static HHOOK gHookTasti = nullptr;
 static DWORD gThreadTasti = 0;
-static bool gWinGiu = false, gWinConAltro = false, gWinMaschera = false, gAltMaschera = false, gF4Preso = false;
+static std::atomic<bool> gWinGiu{false}, gWinConAltro{false}, gWinConMouse{false};
+static bool gWinMaschera = false, gAltMaschera = false, gF4Preso = false;
 static const ULONG_PTR FIRMA_PROVA_TASTI = 0x464C5054;   // "FLPT": tasti delle prove automatiche (solo con --log)
 static DWORD gFrecciaPresa = 0;   // Win+Su/Giu trattenuto: ripetizioni e rilascio di quella freccia restano qui
-static const UINT WM_VOLUME = WM_APP + 6, WM_PANORAMICA = WM_APP + 7, WM_RICERCA = WM_APP + 8, WM_IMPOSTAZIONI = WM_APP + 9, WM_PANNELLO = WM_APP + 10, WM_CHIUDI_FG = WM_APP + 11;
-// scorciatoie di FluidWin (dalle impostazioni): tasti del volume, Alt+Tab (panoramica), Win+Tab (ricerca)
-static std::atomic<bool> gTastiVolume{false}, gTastoPanoramica{false}, gTastoRicerca{false}, gTastoWin{true};
+static const UINT WM_VOLUME = WM_APP + 6, WM_PANORAMICA = WM_APP + 7, WM_RICERCA = WM_APP + 8, WM_IMPOSTAZIONI = WM_APP + 9, WM_PANNELLO = WM_APP + 10, WM_CHIUDI_FG = WM_APP + 11, WM_APPUNTI = WM_APP + 46;
+// scorciatoie di FluidWin (dalle impostazioni): tasti del volume, Alt+Tab (panoramica), Win+Tab (ricerca), Win+V (appunti)
+static std::atomic<bool> gTastiVolume{false}, gTastoPanoramica{false}, gTastoRicerca{false}, gTastoWin{true}, gTastoAppunti{true};
 
 // Battito del thread principale: lo aggiorna un timer ogni 250 ms (e ogni fotogramma). Se e' fermo da piu' di un
 // secondo (FluidWin bloccato) l'hook non si tiene piu' i tasti: volume, Win, Alt+Tab e Alt+F4 tornano a Windows,
@@ -3764,6 +3864,13 @@ static const UINT WM_SINISTRO = WM_APP + 40;
 static const UINT WM_ZOOM_TASTO = WM_APP + 41;   // Win+Su/Giu trattenuto (wParam comando, lParam finestra)
 static UINT_PTR gTimerTr = 0;   // (thread del gancio) scadenza dei trattenuti
 static LRESULT CALLBACK suMouse(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION && gWinGiu.load(std::memory_order_relaxed)) {
+        if (w == WM_LBUTTONDOWN || w == WM_RBUTTONDOWN || w == WM_MBUTTONDOWN ||
+            w == WM_XBUTTONDOWN || w == WM_MOUSEWHEEL || w == WM_MOUSEHWHEEL) {
+            gWinConAltro.store(true, std::memory_order_relaxed);
+            gWinConMouse.store(true, std::memory_order_relaxed);
+        }
+    }
     if (code == HC_ACTION && w == WM_MOUSEMOVE) {
         const MSLLHOOKSTRUCT* m = (const MSLLHOOKSTRUCT*)l;
         if (m->dwExtraInfo != FIRMA_SINISTRO) {
@@ -3800,7 +3907,7 @@ static LRESULT CALLBACK suMouse(int code, WPARAM w, LPARAM l) {
             if (!vivo) { gTrAttesa = nullptr; gTrFino = 0; }
             // seconda pressione di un doppio clic: solo se sotto c'e' ancora la finestra del primo clic (non un'altra,
             // magari elevata, portata davanti nel frattempo: R20261114-022427-S6). Da qui aspetta la copertura
-            const bool doppio = vivo && giu && ora < gTrFino && PtInRect(&gTrFascia, m->pt) &&
+            const bool doppio = vivo && giu && !gWinGiu.load(std::memory_order_relaxed) && ora < gTrFino && PtInRect(&gTrFascia, m->pt) &&
                                 std::abs(m->pt.x - gTrPunto.x) <= GetSystemMetrics(SM_CXDOUBLECLK) && std::abs(m->pt.y - gTrPunto.y) <= GetSystemMetrics(SM_CYDOUBLECLK) &&
                                 GetAncestor(WindowFromPoint(m->pt), GA_ROOT) == gTrDoppioH;
             if (doppio) { gTrAttesa = gTrDoppioH; gTrFino = 0; }
@@ -3838,7 +3945,7 @@ static LRESULT CALLBACK suMouse(int code, WPARAM w, LPARAM l) {
         if (m->dwExtraInfo != FIRMA_DESTRO) {
             if (w == WM_RBUTTONDOWN) {
                 const bool vista = destro::vistaShell(m->pt);
-                gDestroPreso = gMenuDestro && uiViva() && !(GetAsyncKeyState(VK_SHIFT) & 0x8000) && vista;
+                gDestroPreso = gMenuDestro && uiViva() && !gWinGiu.load(std::memory_order_relaxed) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000) && vista;
                 // (per il registro: perche' si' o perche' no, detto al thread principale)
                 if (gLog) PostMessageW(gMessaggi, WM_APP + 14, (gMenuDestro ? 1 : 0) | (uiViva() ? 2 : 0) | (vista ? 4 : 0), MAKELPARAM((short)m->pt.x, (short)m->pt.y));
                 if (gDestroPreso) return 1;
@@ -3960,6 +4067,11 @@ static LRESULT CALLBACK suTasto(int code, WPARAM w, LPARAM l) {
                 gWinConAltro = true; gWinMaschera = true;
                 return 1;
             }
+            if (gWinGiu && gLauncherTasto && k->vkCode == 'V' && gTastoAppunti && viva) {
+                if (giu) PostMessageW(gMessaggi, WM_APPUNTI, 0, 0);
+                gWinConAltro = true; gWinMaschera = true;
+                return 1;
+            }
             // Alt+Tab: la panoramica di FluidWin al posto del selettore di Windows, e si usa come lui: aperta con la
             // finestra di prima gia' scelta, ogni altro Tab (con Alt sempre premuto) va avanti, Maiusc+Tab indietro,
             // lasciando Alt si va sulla finestra scelta. Al rilascio di Alt va anche la maschera: Alt premuto e
@@ -4033,11 +4145,12 @@ static LRESULT CALLBACK suTasto(int code, WPARAM w, LPARAM l) {
                     return 1;
                 }
             }
-            if (win && giu) { if (!gWinGiu) { gWinGiu = true; gWinConAltro = false; gWinMaschera = false; } }
+            if (win && giu) { if (!gWinGiu) { gWinGiu = true; gWinConAltro = false; gWinConMouse = false; gWinMaschera = false; } }
             else if (win) {
                 const bool solo = gWinGiu && !gWinConAltro;
+                const bool daMouse = gWinConMouse.exchange(false, std::memory_order_relaxed);
                 gWinGiu = false;
-                if (gWinMaschera) {
+                if (gWinMaschera || (daMouse && gTastoWin && viva)) {
                     gWinMaschera = false;
                     INPUT in[3]{};
                     for (auto& i : in) i.type = INPUT_KEYBOARD;
@@ -4059,6 +4172,15 @@ static LRESULT CALLBACK suTasto(int code, WPARAM w, LPARAM l) {
                     return 1;
                 }
             } else if (gWinGiu) gWinConAltro = true;
+        } else if (gWinGiu.load(std::memory_order_relaxed)) {
+            if (win && !giu) {
+                gWinGiu = false;
+                gWinConAltro = false;
+                gWinConMouse = false;
+                gWinMaschera = false;
+            } else if (!win) {
+                gWinConAltro = true;
+            }
         }
     }
     return CallNextHookEx(nullptr, code, w, l);
@@ -4096,6 +4218,7 @@ static void altTabVeloce() {
     logf("alt+tab veloce (%d): %p %ls", gAltTabPassi, h, c);
 }
 static ricerca::Ricerca gRicerca;
+static appunti::Appunti gAppunti;
 static banner::Banner gBanner;
 static impostazioni::Finestra gImpostazioni;
 
@@ -4160,17 +4283,17 @@ static std::wstring diagnostica() {
     riga(L"Angoli: impostazione %d (0 tondi, 1 poco, 2 squadrati), Windhawk %d px", raggio::stile(), raggio::windhawk());
     riga(L"Giochi riconosciuti: %zu", giochiNoti().size());
     const impostazioni::Valori& v = impostazioni::valori();
-    riga(L"Impostazioni: gelatina %d, genio %d, apertura %d, chiusura %d, onda %d, notifiche %d, volume %d, tasto Win %d, Alt+Tab (panoramica) %d, Win+Tab (ricerca) %d, angolo %d, tasto destro %d, notch %d, ora nel dock %d",
-         v.gelatina, v.genio, v.apertura, v.chiusura, v.onda, v.banner, v.volume, v.tastoWin, v.winTab, v.winS, v.angolo, v.menuDestro, v.notch, v.oraDock);
-    riga(L"Dock: a scomparsa %d, opacità %d%%, finestre ingrandite sopra %d, icone %d px, distanza %d px, colore %06lx%ls, altri schermi %d, lato %d (0 basso, 1 alto, 2 sinistra, 3 destra)", v.dockAuto, v.dockOpacita, v.dockSpazio,
-         v.dockIcone, v.dockDistanza,(unsigned long)(v.dockColore & 0xFFFFFF), (v.dockColore & impostazioni::COLORE_SCELTO) ? L"" : L" (automatico)", v.dockSchermi, v.dockLato);
+    riga(L"Impostazioni: gelatina %d, genio %d, apertura %d, chiusura %d, onda %d, notifiche %d, volume %d, tasto Win %d, Alt+Tab (panoramica) %d, Win+Tab (ricerca) %d, Win+V %d, angolo %d, tasto destro %d, notch %d, ora nel dock %d",
+         v.gelatina, v.genio, v.apertura, v.chiusura, v.onda, v.banner, v.volume, v.tastoWin, v.winTab, v.winS, v.winV, v.angolo, v.menuDestro, v.notch, v.oraDock);
+    riga(L"Dock: a scomparsa %d, opacità %d%%, finestre ingrandite sopra %d, icone %d px, distanza %d px, colore %06lx%ls, altri schermi %d, lato %d (0 basso, 1 alto, 2 sinistra, 3 destra), modalita' gioco %d, pulsante giochi %d, AI %d, Logitech %d, animazione Logitech %d", v.dockAuto, v.dockOpacita, v.dockSpazio,
+         v.dockIcone, v.dockDistanza, (unsigned long)(v.dockColore & 0xFFFFFF), (v.dockColore & impostazioni::COLORE_SCELTO) ? L"" : L" (automatico)", v.dockSchermi, v.dockLato, v.dockGioco, v.dockGiochi, v.dockAI, v.dockLogi, v.logiAnimCarica);
     riga(L"Materiale dock: %ls, sfocatura %d px, saturazione %d%%, luce bordo %d%%",
          gDock.filtraSfondoDock() ? L"composizione" : L"acrilico di sistema", v.dockSfocatura, v.dockSaturazione, v.dockBordo);
     // icone fissate del dock (solo conteggi, niente nomi di app): per le segnalazioni di icone doppie, vuote o mancanti
     if (gDockOk) { const auto& f = gDock.diagFissate;
         riga(L"Dock, app fissate: lista di Windows %ls, collegamenti %d, app di pacchetto %d, Squirrel di versioni cancellate %d, senza destinazione %d, file dell'icona mancante %d, doppie %d, scartate %d",
              f.lista ? L"letta" : L"non letta (solo la cartella)", f.collegamenti, f.pacchetto, f.squirrel, f.morte, f.iconeRotte, f.doppie, f.scartate); }
-    riga(L"Registro: %ls", gLog ?L"acceso (%TEMP%\\fluidwin.log)" : L"spento (avvio con --log per averlo)");
+    riga(L"Registro: %ls", gLog ? L"acceso (%TEMP%\\fluidwin.log)" : L"spento (avvio con --log per averlo)");
     return t;
 }
 
@@ -4216,6 +4339,7 @@ static void applicaImpostazioni() {
     gTastiVolume = v.volume && gOsdOk;
     gTastoPanoramica = v.winTab;
     gTastoRicerca = v.winS;
+    gTastoAppunti = v.winV;
     gTastoWin = v.tastoWin;
     gBanner.accendi(v.banner);
     gMenuDestro = v.menuDestro;
@@ -4228,7 +4352,11 @@ static void applicaImpostazioni() {
         logf("angoli: %s", v.angoli == 0 ? "arrotondati" : v.angoli == 1 ? "poco arrotondati" : "squadrati");
     }
     if (gDockOk) { gDock.impostaAutoNascondi(v.dockAuto); gDock.impostaSpazio(v.dockSpazio); gDock.impostaAltriSchermi(v.dockSchermi); gDock.impostaAnteprime(v.dockAnteprime);
-                   applicaCursoriDock(); gDock.impostaColore(v.dockColore); }
+                   gDock.impostaGiochi(v.dockGiochi); gDock.impostaAI(v.dockAI); gDock.impostaAINascondiCLI(v.aiNascondiCLI); gDock.impostaLogi(v.dockLogi); gDock.impostaLogiAnimCarica(v.logiAnimCarica); gDock.impostaLogiGlowColore(v.logiGlowColore);
+                   applicaCursoriDock(); gDock.impostaColore(v.dockColore);
+                   const StatoSchermo stato = statoSchermoAttuale();
+                   gLauncherTasto = stato == StatoSchermo::Normale;
+                   gDock.schermoIntero((int)stato); gDock.controllaFinestre(); }
     // Arabo acceso o spento: i formati di testo prendono la direzione (da destra a sinistra) quando nascono, e molti
     // vivono quanto FluidWin. Riavviare e' il modo sicuro di rifarli tutti
 
@@ -4394,7 +4522,8 @@ static LRESULT CALLBACK procMessaggi(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_APRI_LAUNCHER: if (gDockOk) gDock.apriLauncher(); return 0;
         case WM_HOTKEY: if (w == TASTO_PRIMO_PIANO) primoPiano(); return 0;
-        case WM_CLIPBOARDUPDATE: appunti::Cronologia::io().cambiato(); return 0;   // cronologia degli appunti
+        case WM_CLIPBOARDUPDATE: gAppunti.cattura(); return 0;   // cronologia degli appunti
+        case WM_APPUNTI: logf("appunti"); gAppunti.alterna(); return 0;
         case WM_APP + 14: {
             const POINT pt = {GET_X_LPARAM(l), GET_Y_LPARAM(l)}; HWND h = WindowFromPoint(pt);
             wchar_t c[64] = L"", p[64] = L"", r[64] = L"";
@@ -4560,12 +4689,12 @@ static LRESULT CALLBACK procMessaggi(HWND h, UINT m, WPARAM w, LPARAM l) {
             std::erase_if(gApertureComposte, [](const auto& p) { return p.second.apparsa < 0 && ora() - p.second.sfondo->t > 3.0; });
             if (gDockOk) {
                 rinascondiBarreWindows();
-                const bool si = schermoInteroAttivo(); gLauncherTasto = !si;
-                const int tipo = si ? (giocoASchermoIntero() ? 2 : 1) : 0;
-                static int tipoPrima = 0;
-                if (gLog && tipo != tipoPrima) logf("notch: %s", tipo == 2 ? "gioco a schermo intero, nascosto" : tipo == 1 ? "app a schermo intero (video), nascosto" : "normale");
-                tipoPrima = tipo;
-                gDock.schermoIntero(tipo); gDock.controllaFinestre(); gDock.timer(); if (gLog) logf("dock: mosse=%ld fotogrammi=%ld lente=%.2f", gDock.diagMosse, gDock.diagFotogrammi, gDock.diagLente()); } return 0;
+                const StatoSchermo stato = statoSchermoAttuale();
+                gLauncherTasto = stato == StatoSchermo::Normale;
+                static StatoSchermo statoPrima = StatoSchermo::Normale;
+                if (gLog && stato != statoPrima) logf("notch: %s", stato == StatoSchermo::Gioco ? "gioco a schermo intero, nascosto" : stato == StatoSchermo::AppSchermoIntero ? "app a schermo intero (video), nascosto" : "normale");
+                statoPrima = stato;
+                gDock.schermoIntero((int)stato); gDock.controllaFinestre(); gDock.timer(); if (gLog) logf("dock: mosse=%ld fotogrammi=%ld lente=%.2f", gDock.diagMosse, gDock.diagFotogrammi, gDock.diagLente()); } return 0;
         // spegnimento o disconnessione: Windows chiude il processo appena si torna da qui, e chiude anche il guardiano,
         // quindi i banner di Windows vanno rimessi adesso (senza, restavano spenti finche' FluidWin non veniva
         // riavviato e chiuso normalmente)
@@ -4796,6 +4925,14 @@ static void unFotogramma() {
 // ---------------------------------------------------------------------------------------------
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+    {
+        int cliArgc = 0;
+        if (wchar_t** cliArgv = CommandLineToArgvW(GetCommandLineW(), &cliArgc)) {
+            const bool gestito = ai::gestisciHookCli(cliArgc, cliArgv);
+            LocalFree(cliArgv);
+            if (gestito) return 0;
+        }
+    }
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     OleInitialize(nullptr);   // COM a thread singolo + trascinamento OLE (file sul cestino del dock, pila dei Download)   // icone e collegamenti del dock passano dalla shell
     LARGE_INTEGER f; QueryPerformanceFrequency(&f); gFreq = (double)f.QuadPart;
@@ -4896,7 +5033,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // testi senza traduzione nella lingua scelta: una riga per testo (solo con --log)
     if (gLog) testi::registro() = [](const wchar_t* en) { logf("testo senza traduzione: %ls", en); };
     gDock.altriSchermi = impostazioni::valori().dockSchermi;   // (spento: il dock nasce sul principale)
+    gDock.impostaGiochi(impostazioni::valori().dockGiochi);
     gDock.impostaLato(impostazioni::valori().dockLato);   // (prima di inizializza: il dock nasce gia' sul suo lato)
+    gDock.impostaAI(impostazioni::valori().dockAI);
+    gDock.impostaAINascondiCLI(impostazioni::valori().aiNascondiCLI);
+    gDock.impostaLogi(impostazioni::valori().dockLogi);
+    gDock.impostaLogiAnimCarica(impostazioni::valori().logiAnimCarica);
+    gDock.impostaLogiGlowColore(impostazioni::valori().logiGlowColore);
     gDockOk = gDock.inizializza(inst);
     if (!gDockOk) { gDock.chiudi(); ripristinaBarra(); }
     else { mostraBarreWindows(false); gDock.controllaFinestre(); }
@@ -4981,6 +5124,45 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     gImpostazioni.iconaCentro = [] { return gDockOk ? gDock.rettIsolaSchermo() : RECT{}; };
     gImpostazioni.elencoNascoste = [] { return gDockOk ? gDock.elencoNascoste() : std::vector<std::pair<std::wstring, std::wstring>>{}; };
     gImpostazioni.mostraNascosta = [](const std::wstring& c) { if (gDockOk) gDock.mostraAppNascosta(c); };
+    gImpostazioni.elencoWPlugin = [] { return gDockOk ? gDock.elencoWPlugin() : std::vector<std::pair<std::wstring, std::pair<std::wstring, bool>>>{}; };
+    gImpostazioni.impostaWPlugin = [](const std::wstring& id, bool si) { if (gDockOk) gDock.impostaWPlugin(id, si); };
+    gImpostazioni.apriCartellaWPlugin = [] { wplugin::apriCartellaWidget(); };
+    gImpostazioni.creaEsempioWPlugin = [] { wplugin::creaEsempio(); if (gDockOk) gDock.ricaricaWPlugin(); };
+    gImpostazioni.leggiAIAvvisi = [] { return gDockOk ? gDock.aiAvvisi : dock::Motore::leggiAIAvvisi(); };
+    gImpostazioni.impostaAIAvvisi = [](bool si) {
+        if (gDockOk) gDock.impostaAIAvvisi(si);
+        else {
+            const DWORD v = si ? 1 : 0;
+            RegSetKeyValueW(HKEY_CURRENT_USER, impostazioni::CHIAVE, L"AIAvvisi", REG_DWORD, &v, sizeof(v));
+        }
+    };
+    gImpostazioni.hookAgyStato = [] { return ai::hookAntigravityInstallati(); };
+    gImpostazioni.hookAgyImposta = [](bool si) { ai::installaHookAntigravity(si); };
+    gImpostazioni.hookClaudeStato = [] { return ai::hookClaudeInstallati(); };
+    gImpostazioni.hookClaudeImposta = [](bool si) { ai::installaHookClaude(si); };
+    gImpostazioni.apriCartellaHookAI = [] {
+        const std::wstring dir = ai::cartellaHook();
+        if (!dir.empty()) {
+            ai::dettagli::creaCartelle(dir);
+            ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+    };
+    gImpostazioni.apriGHub = [] { logitech::apriGHub(); };
+    gImpostazioni.dettagliWPlugin = [](const std::wstring& id, wplugin::Widget& out) {
+        return gDockOk && gDock.widgetWPlugin(id, out);
+    };
+    gImpostazioni.impostaConfigWPluginBool = [](const std::wstring& id, const std::wstring& key, bool val) {
+        if (gDockOk) gDock.impostaConfigWPluginBool(id, key, val);
+        else wplugin::salvaConfigBool(id, key, val);
+    };
+    gImpostazioni.impostaConfigWPluginStr = [](const std::wstring& id, const std::wstring& key, const std::wstring& val) {
+        if (gDockOk) gDock.impostaConfigWPluginStr(id, key, val);
+        else wplugin::salvaConfigStr(id, key, val);
+    };
+    gImpostazioni.impostaConfigWPluginNum = [](const std::wstring& id, const std::wstring& key, double val) {
+        if (gDockOk) gDock.impostaConfigWPluginNum(id, key, val);
+        else wplugin::salvaConfigNum(id, key, val);
+    };
     affianca::registro() = [](const char* s) { logf("%s", s); };   // (prima di applicaImpostazioni, che spegne lo Snap)
     gAffRiquadro.scelto = [](HWND h, const RECT& z, HMONITOR) { logf("affianca %p: casella dal riquadro dei layout", h); affiancaInRett(h, false, z, "riquadro dei layout"); };
     applicaImpostazioni();
@@ -5065,6 +5247,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (gDockOk) gDock.chiudi();
     gBanner.chiudiLettore();
     togliPrimoPiano();
+    gAppunti.distruggi();
     appunti::Cronologia::io().ferma();
     if (gOsdOk) gOsd.chiudi();
     // finestre appena create che un thread sta rendendo trasparenti: si aspetta che finisca (poco: con un'app

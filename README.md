@@ -16,11 +16,10 @@ exactly to how it was.
 
 ## What's next
 
-- **1.5.0 will bring no new features.** It will be entirely about going very deep into FluidWin to fix as many bugs
-  as possible, to make it as light and fast as possible on every kind of PC, including less powerful ones, and to make
-  it rock-solid and efficient.
-- **1.6.0 will bring in the pull requests that @CJKaufman has sent**, such as the games launcher, the widgets tab and
-  the clipboard flyout, once 1.5.0 has made the ground solid.
+- **1.5.0 remains focused on reliability and performance.** This fork is carrying those fixes forward and is still
+  being checked on Windows.
+- **The 1.6 feature work is now in this fork's development branch:** a separate Games launcher, a Widgets tab and a
+  Win+V clipboard flyout. It needs a clean Windows build and hands-on checks before it is ready for release.
 
 ## What it does
 
@@ -268,8 +267,10 @@ A release focused on fixes and on the feedback received after 1.2.0.
 
 That's it. There is nothing to install and nothing else to download.
 
-> Windows may say "Windows protected your PC": this happens with new apps that have no digital signature. Click
-> **More info**, then **Run anyway**.
+> The published executable is currently unsigned, so Windows may show "Windows protected your PC." That warning does
+> not tell you whether a file is safe. Only continue if you downloaded the ZIP from this repository's Releases and
+> have decided to trust the project; otherwise cancel. You can also build the program from source using the
+> instructions below.
 
 You need **Windows 11**.
 
@@ -326,9 +327,15 @@ The source code is public, so anyone can inspect how FluidWin works and judge th
 - The interface is in **Italian, English, Spanish, French, German, Portuguese, Arabic and Turkish** (you can switch in the
   settings). Translations other than Italian and English are new: if something reads oddly, tell me.
 - It doesn't ask for administrator rights, doesn't touch Windows files and doesn't inject code into other apps.
-- It only goes online for the weather and the city search ([Open-Meteo](https://open-meteo.com)), the news (the public
-  feeds of ANSA, BBC News, The Guardian or Al Jazeera) and, at startup, to ask GitHub if there is a new version (no
-  personal data is sent).
+- It goes online for weather and city search ([Open-Meteo](https://open-meteo.com)), news feeds, and the update check
+  at startup. Game artwork lookup is separate and only runs when you open the online icon picker: it queries Steam,
+  and optionally SteamGridDB if you add a key. Those services receive the game title or ID; SteamGridDB receives its
+  API key with those requests.
+- The AI Monitor and Logitech widgets are off by default. When enabled, AI Monitor reads local agent activity files
+  and can query Ollama or LM Studio on this PC. The Logitech widget connects to Logitech G HUB on this PC. FluidWin
+  does not run scripts from custom widget files; it reads JSON data and responds to clicks by opening a URL or local
+  file. The optional Tailscale example is a separate PowerShell helper that you choose to run.
+- Clipboard items that are not pinned stay in memory. Pinned items are saved locally encrypted with Windows DPAPI.
 
 ## For those who want to look at the code
 

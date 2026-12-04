@@ -15,3 +15,8 @@
 !LICENSE
 !docs/
 !docs/**
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!widgets/
+!widgets/**
