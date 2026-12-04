@@ -330,7 +330,8 @@ The source code is public, so anyone can inspect how FluidWin works and judge th
 - It goes online for weather and city search ([Open-Meteo](https://open-meteo.com)), news feeds, and the update check
   at startup. Game artwork lookup is separate and only runs when you open the online icon picker: it queries Steam,
   and optionally SteamGridDB if you add a key. Those services receive the game title or ID; SteamGridDB receives its
-  API key with those requests.
+  API key with those requests. The key is protected with Windows DPAPI for the current user while stored in the
+  registry; an older unprotected key is migrated and removed when FluidWin next reads it.
 - The AI Monitor and Logitech widgets are off by default. When enabled, AI Monitor reads local agent activity files
   and can query Ollama or LM Studio on this PC. The Logitech widget connects to Logitech G HUB on this PC. FluidWin
   does not run scripts from custom widget files; it reads JSON data and responds to clicks by opening a URL or local

@@ -684,12 +684,65 @@ inline auto Motore::salvaOrdineRecenti(bool rec) -> void {
     RegSetKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"GiochiOrdineRecenti", REG_DWORD, &val, sizeof(val));
 }
 
+static inline bool proteggiChiaveSteamGridDB(const std::wstring& key, std::vector<BYTE>& cifrata) {
+    cifrata.clear();
+    if (key.empty() || key.size() > 4096) return false;
+    using Fn = BOOL (WINAPI*)(DATA_BLOB*, LPCWSTR, DATA_BLOB*, PVOID, CRYPTPROTECT_PROMPTSTRUCT*, DWORD, DATA_BLOB*);
+    static HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+    static Fn protect = crypt32 ? reinterpret_cast<Fn>(GetProcAddress(crypt32, "CryptProtectData")) : nullptr;
+    if (!protect) return false;
+    static constexpr char ENTROPIA[] = "FluidWin.SteamGridDBKey.v1";
+    DATA_BLOB input{ (DWORD)((key.size() + 1) * sizeof(wchar_t)), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(key.c_str())) };
+    DATA_BLOB entropy{ (DWORD)(sizeof(ENTROPIA) - 1), reinterpret_cast<BYTE*>(const_cast<char*>(ENTROPIA)) };
+    DATA_BLOB output{ 0, nullptr };
+    if (!protect(&input, nullptr, &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &output) || !output.pbData || output.cbData == 0) {
+        if (output.pbData) { SecureZeroMemory(output.pbData, output.cbData); LocalFree(output.pbData); }
+        return false;
+    }
+    cifrata.assign(output.pbData, output.pbData + output.cbData);
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    return true;
+}
+
+static inline std::wstring sproteggiChiaveSteamGridDB(const BYTE* dati, DWORD dimensione) {
+    if (!dati || dimensione == 0 || dimensione > 65536) return L"";
+    using Fn = BOOL (WINAPI*)(DATA_BLOB*, LPWSTR*, DATA_BLOB*, PVOID, CRYPTPROTECT_PROMPTSTRUCT*, DWORD, DATA_BLOB*);
+    static HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+    static Fn unprotect = crypt32 ? reinterpret_cast<Fn>(GetProcAddress(crypt32, "CryptUnprotectData")) : nullptr;
+    if (!unprotect) return L"";
+    static constexpr char ENTROPIA[] = "FluidWin.SteamGridDBKey.v1";
+    DATA_BLOB input{ dimensione, const_cast<BYTE*>(dati) };
+    DATA_BLOB entropy{ (DWORD)(sizeof(ENTROPIA) - 1), reinterpret_cast<BYTE*>(const_cast<char*>(ENTROPIA)) };
+    DATA_BLOB output{ 0, nullptr };
+    if (!unprotect(&input, nullptr, &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &output) || !output.pbData || output.cbData < sizeof(wchar_t) || output.cbData % sizeof(wchar_t) != 0) {
+        if (output.pbData) { SecureZeroMemory(output.pbData, output.cbData); LocalFree(output.pbData); }
+        return L"";
+    }
+    std::vector<wchar_t> plain(output.cbData / sizeof(wchar_t), L'\0');
+    std::memcpy(plain.data(), output.pbData, output.cbData);
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    return plain.front() ? std::wstring(plain.data()) : L"";
+}
+
 inline auto Motore::leggiChiaveSteamGridDB() -> std::wstring {
     DWORD cb = 0;
-    if (RegGetValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey", RRF_RT_REG_SZ, nullptr, nullptr, &cb) != ERROR_SUCCESS || cb <= sizeof(wchar_t)) return L"";
-    std::vector<wchar_t> buf(cb / sizeof(wchar_t) + 2, L'\0');
+    if (RegGetValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKeyProtetta", RRF_RT_REG_BINARY, nullptr, nullptr, &cb) == ERROR_SUCCESS && cb > 0 && cb <= 65536) {
+        std::vector<BYTE> cifrata(cb);
+        if (RegGetValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKeyProtetta", RRF_RT_REG_BINARY, nullptr, cifrata.data(), &cb) == ERROR_SUCCESS) {
+            const std::wstring key = sproteggiChiaveSteamGridDB(cifrata.data(), cb);
+            if (!key.empty()) return key;
+        }
+    }
+    // Migra la chiave in chiaro dalle versioni precedenti e rimuovila dopo averla protetta.
+    cb = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey", RRF_RT_REG_SZ, nullptr, nullptr, &cb) != ERROR_SUCCESS || cb <= sizeof(wchar_t) || cb > 32768) return L"";
+    std::vector<wchar_t> buf(cb / sizeof(wchar_t) + 1, L'\0');
     if (RegGetValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey", RRF_RT_REG_SZ, nullptr, buf.data(), &cb) != ERROR_SUCCESS) return L"";
-    return buf.data();
+    const std::wstring legacy = buf.data();
+    if (!legacy.empty()) salvaChiaveSteamGridDB(legacy);
+    return legacy;
 }
 
 inline auto Motore::salvaChiaveSteamGridDB(const std::wstring& k) -> void {
@@ -701,11 +754,17 @@ inline auto Motore::salvaChiaveSteamGridDB(const std::wstring& k) -> void {
     const size_t ini = pulita.find_first_not_of(L' ');
     if (ini == std::wstring::npos) {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey");
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKeyProtetta");
         return;
     }
     const size_t fin = pulita.find_last_not_of(L' ');
     pulita = pulita.substr(ini, fin - ini + 1);
-    RegSetKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey", REG_SZ, pulita.c_str(), (DWORD)((pulita.size() + 1) * sizeof(wchar_t)));
+    std::vector<BYTE> cifrata;
+    if (!proteggiChiaveSteamGridDB(pulita, cifrata)) return;
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKeyProtetta", REG_BINARY, cifrata.data(), (DWORD)cifrata.size()) == ERROR_SUCCESS) {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, CHIAVE_APPBAR, L"SteamGridDBKey");
+    }
+    if (!cifrata.empty()) SecureZeroMemory(cifrata.data(), cifrata.size());
 }
 
 static inline std::wstring cartellaCacheIconeGiochi() {
