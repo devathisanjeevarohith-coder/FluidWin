@@ -5,8 +5,7 @@
 // posto di quello in uso (rinominato: Windows lo permette anche mentre gira) e FluidWin si riavvia. Al prossimo avvio
 // il vecchio si cancella. Se un passo non riesce, il file in uso resta quello di prima e l'avviso offre la pagina della
 // release.
-// Fonti accettate: solo api.github.com per il controllo e solo gli allegati delle release di clooudfn/FluidWin
-// (https://github.com/clooudfn/FluidWin/releases/download/...) per lo zip. Senza impronta pubblicata non si installa.
+// Fonti accettate: solo api.github.com e gli allegati delle release del fork. Senza impronta pubblicata non si installa.
 #pragma once
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -29,8 +28,13 @@
 
 namespace aggiorna {
 
-inline const wchar_t* REPO = L"/repos/clooudfn/FluidWin/releases/latest";
-inline const char* PREFISSO_ZIP = "https://github.com/clooudfn/FluidWin/releases/download/";
+inline const wchar_t* REPO = L"/repos/devathisanjeevarohith-coder/FluidWin/releases/latest";
+inline const char* PREFISSO_ZIP = "https://github.com/devathisanjeevarohith-coder/FluidWin/releases/download/";
+#if defined(_M_ARM64) || defined(__aarch64__)
+inline const char* SUFFISSO_PACCHETTO = "-arm64.zip";
+#else
+inline const char* SUFFISSO_PACCHETTO = "-x64.zip";
+#endif
 
 // FluidWin si chiude: i thread smettono al prossimo passo (vedi dettagli::fermato)
 namespace dettagli { inline std::atomic<bool>& fermato(); }
@@ -247,14 +251,17 @@ inline bool leggiRelease(const std::string& j, Versione& v) {
     if (vero("draft") || vero("prerelease")) return false;
     stringa(j, campo(j, rel, "html_url"), pagina);
     v.testo = daUtf8(tag); if (!v.testo.empty() && (v.testo[0] == L'v' || v.testo[0] == L'V')) v.testo.erase(0, 1);
-    v.pagina = pagina.rfind("https://github.com/clooudfn/FluidWin/", 0) == 0 ? daUtf8(pagina) : L"https://github.com/clooudfn/FluidWin/releases/latest";
-    // allegato: il primo .zip il cui nome comincia con FluidWin (FluidWin-1.2.3.zip), oggetto per oggetto dell'array
+    const char* paginaRelease = "https://github.com/devathisanjeevarohith-coder/FluidWin/";
+    v.pagina = pagina.rfind(paginaRelease, 0) == 0 ? daUtf8(pagina) : L"https://github.com/devathisanjeevarohith-coder/FluidWin/releases/latest";
+    // Seleziona solo il pacchetto di questa architettura e versione.
+    std::string nomeAtteso = "fluidwin-" + tag + SUFFISSO_PACCHETTO;
+    for (auto& c : nomeAtteso) c = (char)tolower((unsigned char)c);
     size_t a = campo(j, rel, "assets");
     if (a != NIENTE && j[a] == '[') {
         for (a = spazi(j, a + 1); a < j.size() && j[a] == '{';) {
             std::string nome; stringa(j, campo(j, a, "name"), nome);
             std::string basso = nome; for (auto& c : basso) c = (char)tolower((unsigned char)c);
-            if (basso.rfind("fluidwin", 0) == 0 && basso.size() > 4 && basso.compare(basso.size() - 4, 4, ".zip") == 0) {
+            if (basso == nomeAtteso) {
                 const size_t pm = campo(j, a, "size");
                 if (pm != NIENTE && j[pm] >= '0' && j[pm] <= '9') v.misura = strtoull(j.c_str() + pm, nullptr, 10);
                 std::string dig, url;

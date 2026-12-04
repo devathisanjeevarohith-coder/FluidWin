@@ -2,10 +2,10 @@
 
 # FluidWin
 
-**Windows, redesigned from scratch. By one person, for the love of it.**
+**An independent fork maintained by [@devathisanjeevarohith-coder](https://github.com/devathisanjeevarohith-coder), based on the original project by [@clooudfn](https://github.com/clooudfn).**
 
-FluidWin is my small personal project. One day I wondered what Windows would feel like if it were softer, more
-alive and more pleasant to use. So I started redesigning it, one piece at a time.
+FluidWin is a Windows customization app that makes the desktop feel softer and more pleasant to use. This fork builds
+on Clooudy's work and community contributions; it is not the original project.
 
 It is an app that sits on top of Windows 11 and changes how it looks and feels. When you close it, Windows goes back
 exactly to how it was.
@@ -16,11 +16,10 @@ exactly to how it was.
 
 ## What's next
 
-- **1.5.0 will bring no new features.** It will be entirely about going very deep into FluidWin to fix as many bugs
-  as possible, to make it as light and fast as possible on every kind of PC, including less powerful ones, and to make
-  it rock-solid and efficient.
-- **1.6.0 will bring in the pull requests that @CJKaufman has sent**, such as the games launcher, the widgets tab and
-  the clipboard flyout, once 1.5.0 has made the ground solid.
+- **1.5.0 remains focused on reliability and performance.** This fork is carrying those fixes forward and is still
+  being checked on Windows.
+- **The 1.6 feature work is now in this fork's development branch:** a separate Games launcher, a Widgets tab and a
+  Win+V clipboard flyout. Native x64 and ARM64 builds work; hands-on feature checks and release review remain.
 
 ## What it does
 
@@ -268,8 +267,10 @@ A release focused on fixes and on the feedback received after 1.2.0.
 
 That's it. There is nothing to install and nothing else to download.
 
-> Windows may say "Windows protected your PC": this happens with new apps that have no digital signature. Click
-> **More info**, then **Run anyway**.
+> The published executable is currently unsigned, so Windows may show "Windows protected your PC." That warning does
+> not tell you whether a file is safe. Only continue if you downloaded the ZIP from this repository's Releases and
+> have decided to trust the project; otherwise cancel. You can also build the program from source using the
+> instructions below.
 
 You need **Windows 11**.
 
@@ -295,45 +296,43 @@ folder.
 
 ## Updates
 
-When a new version is published here, FluidWin tells you the next time it starts, with a small card in the top-right
-corner. Click **Download**: it downloads the new version from this page, checks that the file is exactly the published
-one, replaces itself and restarts. Nothing happens unless you click. You can turn the check off in the settings,
-**General**, **Check for updates**.
+The in-app updater checks this fork's GitHub releases. It selects the x64 or ARM64 package that matches your device,
+then verifies GitHub's published file size and SHA-256 digest. It only replaces the app after you click **Download**.
+GitHub Actions build artifacts are for development checks and are not installed by the updater. No fork release has
+been published yet, so the in-app updater will not offer a fork update until a matching versioned release is created.
+You can turn the check off in **Settings**, **General**, **Check for updates**.
 
-## How FluidWin is made
+## About this fork
 
-FluidWin is an AI-assisted project, built with Claude Code.
-
-I don't write every line of code myself. My role is to define the vision, design the experience, make architectural
-decisions, set development constraints, review the implementation, test the results and guide every iteration until
-the software behaves as intended.
-
-AI is the implementation tool, not the project owner.
-
-One of my main design principles is to keep FluidWin as non-invasive as possible: it works on top of Windows rather
-than attempting to replace or deeply modify the operating system.
-
-I believe AI-assisted development can produce meaningful software when paired with clear direction, careful
-supervision, testing and personal responsibility.
-
-The source code is public, so anyone can inspect how FluidWin works and judge the result for themselves.
+The original project was created by Clooudy (@clooudfn). This fork is maintained by @devathisanjeevarohith-coder and
+keeps the original author and contributor credits. Its development work includes integrating community features,
+adding Windows x64 and ARM64 builds, and documenting the changes and safeguards. The source is public so anyone can
+inspect and review the fork.
 
 ## Good to know
 
-- This is still an **early version**. I tested it carefully on my PC, but not on every PC in the world. If something
-  doesn't work, tell me in the [Issues](../../issues). In the settings, **General**, **Diagnostics**, **Copy** gives
+- This fork is still in development and has not been checked on every Windows PC. If something doesn't work, report it
+  in this repository's [Issues](../../issues). In the settings, **General**, **Diagnostics**, **Copy** gives
   you a short report (with no personal data) to paste there.
 - The interface is in **Italian, English, Spanish, French, German, Portuguese, Arabic and Turkish** (you can switch in the
-  settings). Translations other than Italian and English are new: if something reads oddly, tell me.
+  settings). Please report translation problems in this repository's Issues.
 - It doesn't ask for administrator rights, doesn't touch Windows files and doesn't inject code into other apps.
-- It only goes online for the weather and the city search ([Open-Meteo](https://open-meteo.com)), the news (the public
-  feeds of ANSA, BBC News, The Guardian or Al Jazeera) and, at startup, to ask GitHub if there is a new version (no
-  personal data is sent).
+- It goes online for weather and city search ([Open-Meteo](https://open-meteo.com)), news feeds, and the update check
+  at startup. Game artwork lookup is separate and only runs when you open the online icon picker: it queries Steam,
+  and optionally SteamGridDB if you add a key. Those services receive the game title or ID; SteamGridDB receives its
+  API key with those requests. The key is protected with Windows DPAPI for the current user while stored in the
+  registry; an older unprotected key is migrated and removed when FluidWin next reads it.
+- The AI Monitor and Logitech widgets are off by default. When enabled, AI Monitor reads local agent activity files
+  and can query Ollama or LM Studio on this PC. The Logitech widget connects to Logitech G HUB on this PC. FluidWin
+  does not run scripts from custom widget files; it reads JSON data and responds to clicks by opening a URL or local
+  file. The optional Tailscale example is a separate PowerShell helper that you choose to run.
+- Clipboard items that are not pinned stay in memory. Pinned items are saved locally encrypted with Windows DPAPI.
 
 ## For those who want to look at the code
 
-It's all here, in C++. To build it you need [MSYS2](https://www.msys2.org) with `mingw-w64-ucrt-x86_64-gcc`, then
-run `compila.ps1`.
+It's all here, in C++. To build the x64 version, install [MSYS2](https://www.msys2.org) with
+`mingw-w64-ucrt-x86_64-gcc`, then run `compila.ps1`. For native Windows ARM64, install the MSYS2 CLANGARM64
+toolchain and run `compila-arm64.ps1`.
 
 ## License
 
